@@ -10,7 +10,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "deploy": "wrangler pages deploy dist",
+    "deploy": "node scripts/deploy-pages.mjs",
     "cf-dev": "wrangler pages dev dist",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",

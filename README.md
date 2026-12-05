@@ -241,11 +241,38 @@ pnpm drizzle-kit push
 | `npm run dev` | Start development server |
 | `npm run build` | Build for production |
 | `npm run preview` | Preview production build |
-| `npm run deploy` | Deploy to Cloudflare Pages |
+| `npm run deploy` | Deploy to Cloudflare Pages (`scripts/deploy-pages.mjs`) |
 | `npm run cf-dev` | Preview Cloudflare build locally |
 | `npm run test:e2e` | Run Playwright tests |
 | `npm run test:e2e:ui` | Run tests with UI |
 | `npm run lint` | Run ESLint |
+
+> `npm run deploy` runs the build output through a Pages-only wrangler config in a temp dir: Pages rejects the Workers keys in `wrangler.jsonc` (`assets`, `observability`) and ignores `--config`. `public/_redirects` gives Pages the SPA fallback, so `/links` survives a hard refresh.
+
+## 🔗 Example route: `/links` (FastNEAR KV)
+
+A small list of links stored in [FastNEAR KV](https://kv.main.fastnear.com), keyed by hostname.
+
+- `src/lib/kv.ts` — KV REST read + `signAndSendTransaction` write (`__fastdata_kv` on `kv.kampouse.near`)
+- `src/lib/near-connect.ts` — `@hot-labs/near-connect` connector, mainnet
+- `src/hooks/useNearConnect.ts` — connect / account id / disconnect, TanStack Query + connector events
+- `src/hooks/useLinks.ts` — `useLinks`, `useAddLink`, `useRemoveLink` (invalidates + polls the indexer)
+- `src/routes/links.tsx` — the route
+
+Reads are free and CORS-enabled:
+
+```
+POST https://kv.main.fastnear.com/v0/latest/kv.kampouse.near/jemartel.near
+{"key_prefix":"links/"}
+```
+
+KV scopes writes by **predecessor**, so that namespace is writable only by `jemartel.near` — that's the access control, no contract needed. Writes go through the connected wallet:
+
+```
+FunctionCall __fastdata_kv {"links/<host>": {url,title,added}}   // or null to remove
+```
+
+The FastNEAR indexer lags ~10–30 s behind the chain, so the hook polls until the write shows up.
 
 ## 🤝 Contributing
 
